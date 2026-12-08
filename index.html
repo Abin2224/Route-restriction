@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Kerala Route Watch</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <style>
+    body { margin: 0; font-family: sans-serif; }
+    #controls { padding: 10px; background: #f4f4f4; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    #controls input { padding: 6px; width: 180px; }
+    #controls button { padding: 6px 14px; cursor: pointer; }
+    #status { font-size: 14px; }
+    #map { height: calc(100vh - 60px); }
+  </style>
+</head>
+<body>
+
+<div id="controls">
+  <input id="start" placeholder="Start lat,lng" value="10.7867,76.3783">
+  <input id="end" placeholder="End lat,lng" value="10.5276,76.2144">
+  <button onclick="run()">Find Route</button>
+  <span id="status"></span>
+</div>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+
+// ---------- STEP 1: MAP ----------
+const map = L.map('map').setView([10.5, 76.3], 8);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  maxZoom: 19
+}).addTo(map);
+
+// If OSM still 403s, comment out the block above and use this instead:
+// L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', {
+//   attribution: '&copy; OpenStreetMap contributors &copy; CARTO', maxZoom: 19
+// }).addTo(map);
+
+
+// ---------- STEP 3: DATA ----------
+// Replace these with REAL restrictions you know about.
+const restrictions = [
+  { id: 1, name: "Forest checkpost",  lat: 10.6200, lng: 76.3400, radius_m: 300,
+    note: "Forest checkpost — closed 6PM–6AM" },
+  { id: 2, name: "Temple gate",       lat: 10.5600, lng: 76.2600, radius_m: 200,
+    note: "No non-devotee vehicles beyond temple gate" }
+];
+
+// Show restriction points on the map
+restrictions.forEach(r => {
+  L.circle([r.lat, r.lng], { radius: r.radius_m, color: 'orange', fillOpacity: 0.15 })
+   .addTo(map).bindPopup(r.name + "<br>" + r.note);
+});
+
+
+// ---------- STEP 2: ROUTING ----------
+async function getRoute(startStr, endStr) {
+  const [sLat, sLng] = startStr.split(',').map(Number);
+  const [eLat, eLng] = endStr.split(',').map(Number);
+  // NOTE: OSRM wants lng,lat — reversed from what you type
+  const url = `https://router.project-osrm.org/route/v1/driving/`
+            + `${sLng},${sLat};${eLng},${eLat}?overview=full&geometries=geojson`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("OSRM error " + res.status);
+  const data = await res.json();
+  if (!data.routes || !data.routes.length) throw new Error("No route found");
+  return data.routes[0].geometry.coordinates; // [lng, lat][]
+}
+
+
+// ---------- STEP 4: MATCHING LOGIC ----------
+function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const toRad = d => d * Math.PI / 180;
+  const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat/2)**2
+          + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// Pure function — testable on its own in the console
+function checkRoute(routeCoords, restrictions) {
+  return routeCoords.map(([lng, lat]) => {
+    const hit = restrictions.find(r => haversine(lat, lng, r.lat, r.lng) <= r.radius_m);
+    return hit || null;   // null = clear
+  });
+}
+
+
+// ---------- STEP 5: DRAW ----------
+let drawnLayers = [];
+
+function drawRoute(routeCoords, flags) {
+  drawnLayers.forEach(l => map.removeLayer(l));
+  drawnLayers = [];
+
+  let current = [], currentFlag = flags[0];
+
+  const flush = () => {
+    if (current.length < 2) return;
+    const line = L.polyline(current, {
+      color: currentFlag ? 'red' : 'blue',
+      weight: currentFlag ? 7 : 5
+    }).addTo(map);
+    if (currentFlag) line.bindPopup("⚠️ " + currentFlag.note);
+    drawnLayers.push(line);
+  };
+
+  routeCoords.forEach(([lng, lat], i) => {
+    if (flags[i] !== currentFlag) {
+      current.push([lat, lng]);   // overlap so segments connect
+      flush();
+      current = [];
+      currentFlag = flags[i];
+    }
+    current.push([lat, lng]);
+  });
+  flush();
+
+  map.fitBounds(L.polyline(routeCoords.map(([lng, lat]) => [lat, lng])).getBounds());
+}
+
+
+// ---------- GLUE ----------
+async function run() {
+  const status = document.getElementById('status');
+  status.textContent = "Loading...";
+  try {
+    const coords = await getRoute(
+      document.getElementById('start').value.trim(),
+      document.getElementById('end').value.trim()
+    );
+    const flags = checkRoute(coords, restrictions);
+    drawRoute(coords, flags);
+    const hits = [...new Set(flags.filter(Boolean).map(r => r.name))];
+    status.textContent = hits.length
+      ? `⚠️ ${hits.length} restriction(s) on route: ${hits.join(', ')}`
+      : "✅ No known restrictions on this route";
+  } catch (e) {
+    status.textContent = "Error: " + e.message;
+    console.error(e);
+  }
+}
+
+</script>
+</body>
+</html>

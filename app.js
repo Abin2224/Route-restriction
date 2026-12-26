@@ -13,15 +13,15 @@ const statusEl = document.getElementById('status');
 // ---------- MAP ----------
 const map = L.map('map').setView([10.5, 76.3], 8);
 
-//L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-//  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-//  maxZoom: 19
-//}).addTo(map);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  maxZoom: 19
+}).addTo(map);
 
-// OSM tiles ever gave 403 error, so using the below code instead.
- L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', {
-   attribution: '&copy; OpenStreetMap contributors &copy; CARTO', maxZoom: 19
- }).addTo(map);
+// OSM tiles sometimes gives 403 errors. Anyway for the below code to work,API key is required.
+// L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', {
+//   attribution: '&copy; OpenStreetMap contributors &copy; CARTO', maxZoom: 19
+// }).addTo(map);
 
 
 // ---------- DATA ----------  [COMMIT 2]

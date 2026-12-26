@@ -1,0 +1,34 @@
+[
+  {
+    "id": "demo-001",
+    "name": "Forest checkpost (DEMO)",
+    "lat": 10.6200,
+    "lng": 76.3400,
+    "radius_m": 300,
+    "type": "night_ban",
+    "applies_to": "all vehicles",
+    "start_date": null,
+    "end_date": null,
+    "time_window": "18:00-06:00",
+    "status": "demo",
+    "source_url": null,
+    "last_verified": null,
+    "notes": "DEMO DATA, not a real restriction. Closed 6PM-6AM."
+  },
+  {
+    "id": "demo-002",
+    "name": "Temple gate (DEMO)",
+    "lat": 10.5600,
+    "lng": 76.2600,
+    "radius_m": 200,
+    "type": "vehicle_restriction",
+    "applies_to": "non-devotee vehicles",
+    "start_date": null,
+    "end_date": null,
+    "time_window": null,
+    "status": "demo",
+    "source_url": null,
+    "last_verified": null,
+    "notes": "DEMO DATA, not a real restriction. No non-devotee vehicles beyond the gate."
+  }
+]
